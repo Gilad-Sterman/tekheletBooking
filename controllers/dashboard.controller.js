@@ -156,7 +156,9 @@ async function getOverviewStatistics(matchCriteria, groupMatchCriteria, dateRang
                             }
                         }
                     },
-                    totalRevenue: {
+                    // Tour fees are always NIS; donations carry their own currency.
+                    // Legacy docs have no currency field — they were labeled "$", so USD.
+                    totalRevenueNis: {
                         $sum: {
                             $reduce: {
                                 input: '$groups',
@@ -165,7 +167,33 @@ async function getOverviewStatistics(matchCriteria, groupMatchCriteria, dateRang
                                     $add: [
                                         '$$value',
                                         { $ifNull: ['$$this.booking.totalCost', 0] },
-                                        { $ifNull: ['$$this.postVisit.donation.amount', 0] }
+                                        {
+                                            $cond: [
+                                                { $eq: ['$$this.postVisit.donation.currency', 'NIS'] },
+                                                { $ifNull: ['$$this.postVisit.donation.amount', 0] },
+                                                0
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    totalRevenueUsd: {
+                        $sum: {
+                            $reduce: {
+                                input: '$groups',
+                                initialValue: 0,
+                                in: {
+                                    $add: [
+                                        '$$value',
+                                        {
+                                            $cond: [
+                                                { $eq: ['$$this.postVisit.donation.currency', 'NIS'] },
+                                                0,
+                                                { $ifNull: ['$$this.postVisit.donation.amount', 0] }
+                                            ]
+                                        }
                                     ]
                                 }
                             }
@@ -182,7 +210,8 @@ async function getOverviewStatistics(matchCriteria, groupMatchCriteria, dateRang
             totalGroups: 0,
             confirmedGroups: 0,
             totalParticipants: 0,
-            totalRevenue: 0
+            totalRevenueNis: 0,
+            totalRevenueUsd: 0
         };
     };
 
@@ -212,7 +241,7 @@ async function getOverviewStatistics(matchCriteria, groupMatchCriteria, dateRang
         ? Math.round(currentStats.totalParticipants / currentStats.totalTours) 
         : 0;
     currentStats.avgRevenuePerTour = currentStats.totalTours > 0 
-        ? Math.round(currentStats.totalRevenue / currentStats.totalTours) 
+        ? Math.round(currentStats.totalRevenueNis / currentStats.totalTours) 
         : 0;
 
     // Calculate actual trends
@@ -220,7 +249,7 @@ async function getOverviewStatistics(matchCriteria, groupMatchCriteria, dateRang
         currentStats.toursTrend = calculateTrend(currentStats.totalTours, previousStats.totalTours);
         currentStats.groupsTrend = calculateTrend(currentStats.totalGroups, previousStats.totalGroups);
         currentStats.participantsTrend = calculateTrend(currentStats.totalParticipants, previousStats.totalParticipants);
-        currentStats.revenueTrend = calculateTrend(currentStats.totalRevenue, previousStats.totalRevenue);
+        currentStats.revenueTrend = calculateTrend(currentStats.totalRevenueNis, previousStats.totalRevenueNis);
     } else {
         currentStats.toursTrend = 0;
         currentStats.groupsTrend = 0;
@@ -354,7 +383,24 @@ async function getFinancialStatistics(matchCriteria, groupMatchCriteria) {
             $group: {
                 _id: null,
                 tourFees: { $sum: '$groups.booking.totalCost' },
-                donations: { $sum: '$groups.postVisit.donation.amount' }
+                donationsNis: {
+                    $sum: {
+                        $cond: [
+                            { $eq: ['$groups.postVisit.donation.currency', 'NIS'] },
+                            { $ifNull: ['$groups.postVisit.donation.amount', 0] },
+                            0
+                        ]
+                    }
+                },
+                donationsUsd: {
+                    $sum: {
+                        $cond: [
+                            { $eq: ['$groups.postVisit.donation.currency', 'NIS'] },
+                            0,
+                            { $ifNull: ['$groups.postVisit.donation.amount', 0] }
+                        ]
+                    }
+                }
             }
         }
     ];
@@ -369,10 +415,11 @@ async function getFinancialStatistics(matchCriteria, groupMatchCriteria) {
         value: item.value
     }));
 
-    const revenue = revenueResult[0] || { tourFees: 0, donations: 0 };
+    const revenue = revenueResult[0] || { tourFees: 0, donationsNis: 0, donationsUsd: 0 };
     const revenueBreakdown = [
         { category: 'Tour Fees', amount: revenue.tourFees },
-        { category: 'Donations', amount: revenue.donations }
+        { category: 'Donations ₪', amount: revenue.donationsNis },
+        { category: 'Donations $', amount: revenue.donationsUsd }
     ];
 
     return {

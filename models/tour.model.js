@@ -61,7 +61,8 @@ const groupSchema = new mongoose.Schema({
     postVisit: {
         donation: {
             done: { type: Boolean, default: false },
-            amount: { type: Number, default: 0 }
+            amount: { type: Number, default: 0 },
+            currency: { type: String, default: 'USD' } // 'USD' | 'NIS'
         },
         reviewRequested: { type: Boolean, default: false },
         reviewReceived: { type: Boolean, default: false },
