@@ -125,6 +125,7 @@ const getRequiredConfigurations = () => {
                 regular: 50,
                 seniorSoldier: 40,
                 child: 0,
+                group: 45,
                 workshop: 200,
                 currency: '₪'
             },
@@ -142,8 +143,10 @@ const getRequiredConfigurations = () => {
                     description: '10% discount for groups of 20+ people'
                 },
                 workshopCalculation: {
-                    formula: 'Math.max(1, Math.ceil((totalParticipants - 1) / 5)) * workshopPrice',
-                    description: 'Workshop sessions: 1 per 5 people, a single extra person never adds a session (min 1)'
+                    peoplePerSession: 5,
+                    freeExtraPeople: 1,
+                    minSessions: 1,
+                    description: 'Workshop sessions: ceil((totalParticipants - freeExtraPeople) / peoplePerSession), at least minSessions when anyone attends'
                 }
             },
             description: 'Discount rules and calculation formulas'
