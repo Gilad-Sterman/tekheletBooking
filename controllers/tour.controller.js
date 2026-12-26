@@ -4,7 +4,15 @@ const EmailLog = require('../models/emailLog.model');
 const calendarService = require('../services/calendar.service');
 const automationService = require('../services/automation.service');
 
-// Helper to check for overlapping tours
+// A tour counts as fully cancelled only when every group is cancelled
+// (both spellings exist in legacy data). Tours with no groups still block
+// the slot — empty is not the same as cancelled.
+const isFullyCancelled = (tour) =>
+    tour.groups?.length > 0 &&
+    tour.groups.every(g => g.status === 'Cancelled' || g.status === 'canceled');
+
+// Helper to check for overlapping tours.
+// Fully-cancelled tours are ignored — their slot is free to rebook.
 const hasOverlap = async (tourData, excludeId = null) => {
     const { date, startTime, endTime } = tourData;
 
@@ -21,8 +29,8 @@ const hasOverlap = async (tourData, excludeId = null) => {
         query._id = { $ne: excludeId };
     }
 
-    const overlappingTour = await Tour.findOne(query);
-    return overlappingTour;
+    const candidates = await Tour.find(query);
+    return candidates.find(t => !isFullyCancelled(t)) || null;
 };
 
 // Get all tours
