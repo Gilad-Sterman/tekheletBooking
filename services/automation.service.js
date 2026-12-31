@@ -146,20 +146,41 @@ const sendGroupEmail = async (account, templateKey, tour, group, groupIdx, opts 
             // auto mode: reply on inquiry thread when possible, otherwise send fresh
             if (inquiryConvId) {
                 const thread = await mailService.findByConversation(account, inquiryConvId);
-                if (thread.length > 0) {
-                    await mailService.replyToMessage(account, thread[0].id, msgPayload);
+                // Reply only to a message the customer actually sent — replying
+                // to our own message in the thread would send it back to us.
+                // Thread is sorted newest-first by findByConversation.
+                const customerMsg = thread.find(m =>
+                    m.from?.emailAddress?.address?.toLowerCase() === to.toLowerCase()
+                );
+                if (customerMsg) {
+                    await mailService.replyToMessage(account, customerMsg.id, msgPayload);
                     log.conversationId = inquiryConvId;
                     log.status = 'sent';
                     log.sentAt = new Date();
                     await log.save();
                     return;
                 }
+                console.warn(`[automation] No customer message found in inquiry thread for ${to} — sending fresh`);
             }
             const msg = await mailService.sendMessage(account, msgPayload);
             if (groupFolderId) {
-                await mailService.moveMessage(account, msg.id, groupFolderId).catch(e =>
-                    console.warn('[automation] Could not file sent message:', e.message)
-                );
+                try {
+                    await mailService.moveMessage(account, msg.id, groupFolderId);
+                } catch (moveErr) {
+                    // The sent copy sometimes carries a different id than the draft
+                    // we created — find it via the conversation and file that instead.
+                    console.warn('[automation] Direct filing failed, trying conversation fallback:', moveErr.message);
+                    try {
+                        const msgs = await mailService.findByConversation(account, msg.conversationId);
+                        const sentCopy = msgs.find(m => m.subject === subject && m.parentFolderId !== groupFolderId);
+                        if (sentCopy) {
+                            await mailService.moveMessage(account, sentCopy.id, groupFolderId);
+                            log.messageId = sentCopy.id;
+                        }
+                    } catch (e2) {
+                        console.warn('[automation] Could not file sent message:', e2.message);
+                    }
+                }
             }
             log.messageId = msg.id;
             log.conversationId = msg.conversationId;
@@ -211,7 +232,12 @@ const handleNewGroup = async (account, tour, group, groupIdx) => {
     let inquiryConvId = null;
     const email = group.contact?.leaderEmail || group.contact?.externalGuideEmail;
     if (email) {
-        const msgs = await mailService.findBySender(account, email, 30).catch(() => []);
+        const msgs = await mailService.findBySender(account, email, 30).catch(e => {
+            // Was silently swallowed — a persistent Graph failure here means
+            // inquiries never get filed and nobody would ever know.
+            console.warn(`[automation] Inquiry lookup failed for ${email}:`, e.message);
+            return [];
+        });
         if (msgs.length === 1) {
             inquiryConvId = msgs[0].conversationId;
             await mailService.moveMessage(account, msgs[0].id, groupFolderId).catch(e =>
@@ -524,4 +550,22 @@ const runScheduledEmails = async () => {
     return { reminders, postVisit };
 };
 
-module.exports = { onTourCreated, onTourUpdated, sweepSentDrafts, runScheduledEmails };
+/**
+ * Logs stuck in 'queued' mean the process died mid-send (or the send promise
+ * never settled). 'queued' counts in alreadySent, so the email would be blocked
+ * forever — age them out to 'failed' instead, which is visible in the logs and
+ * does NOT block a future send of the same template.
+ */
+const reapStaleQueued = async () => {
+    const cutoff = new Date(Date.now() - 60 * 60 * 1000);
+    const result = await EmailLog.updateMany(
+        { status: 'queued', createdAt: { $lt: cutoff } },
+        { $set: { status: 'failed', error: 'stale queued log reaped — send interrupted before completion' } }
+    );
+    if (result.modifiedCount > 0) {
+        console.log(`[automation] Reaped ${result.modifiedCount} stale queued log(s)`);
+    }
+    return result.modifiedCount;
+};
+
+module.exports = { onTourCreated, onTourUpdated, sweepSentDrafts, runScheduledEmails, reapStaleQueued };

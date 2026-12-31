@@ -258,21 +258,23 @@ const findBySender = async (account, senderEmail, sinceDays = 30) => {
         params: {
             $filter: `from/emailAddress/address eq '${senderEmail.replace(/'/g, "''")}' and receivedDateTime ge ${since}`,
             $select: 'id,conversationId,subject,receivedDateTime,from',
-            $top: 50,
-            $orderby: 'receivedDateTime desc'
+            $top: 50
+            // No $orderby — Graph rejects some $filter+$orderby combinations on
+            // messages. 50 results are cheap to sort client-side instead.
         }
     });
-    return res.value || [];
+    return (res.value || []).sort((a, b) => new Date(b.receivedDateTime) - new Date(a.receivedDateTime));
 };
 
 const findByConversation = async (account, conversationId) => {
     const res = await graph(account, 'GET', me('/messages'), {
         params: {
             $filter: `conversationId eq '${conversationId}'`,
-            $select: 'id,conversationId,subject,receivedDateTime,parentFolderId'
+            $select: 'id,conversationId,subject,receivedDateTime,parentFolderId,from'
         }
     });
-    return res.value || [];
+    // Unordered from Graph — sort newest-first so callers can rely on position.
+    return (res.value || []).sort((a, b) => new Date(b.receivedDateTime) - new Date(a.receivedDateTime));
 };
 
 const findBySubjectTag = async (account, tag) => {

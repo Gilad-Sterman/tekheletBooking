@@ -72,9 +72,10 @@ app.listen(PORT, () => {
 
     // Phase C: sweep sent drafts into their group folders every 30 minutes.
     // Runs entirely within this process — no separate worker needed.
-    const { sweepSentDrafts, runScheduledEmails } = require('./services/automation.service');
+    const { sweepSentDrafts, runScheduledEmails, reapStaleQueued } = require('./services/automation.service');
     cron.schedule('*/30 * * * *', () => {
         sweepSentDrafts().catch(e => console.error('[sweep] Cron error:', e.message));
+        reapStaleQueued().catch(e => console.error('[reaper] Cron error:', e.message));
     });
     console.log('[sweep] Filed-drafts sweep scheduled (every 30 min)');
 
