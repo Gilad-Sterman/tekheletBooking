@@ -16,10 +16,11 @@ const seedData = async () => {
         console.log('Cleared existing data.');
 
         // 1. Create Users
-        const gilad = await User.create({ name: 'Gilad', email: 'g.sterman.cp@gmail.com', role: 'Coordinator', password: 'coord123' });
-        const judy = await User.create({ name: 'Judy', email: 'judy@tekhelet.com', role: 'Coordinator', password: 'coord123' });
-        const baruch = await User.create({ name: 'Baruch', email: 'baruch.sterman@gmail.com', role: 'Standard Guide', password: 'guide123' });
-        const moshe = await User.create({ name: 'Moshe', email: 'moshe@tekhelet.com', role: 'Standard Guide', password: 'guide123' });
+        const seedPw = process.env.SEED_USER_PASSWORD || 'dev-password-change-me';
+        const gilad = await User.create({ name: 'Gilad', email: 'gilad@example.com', role: 'Coordinator', password: seedPw });
+        const judy = await User.create({ name: 'Judy', email: 'judy@example.com', role: 'Coordinator', password: seedPw });
+        const baruch = await User.create({ name: 'Baruch', email: 'baruch@example.com', role: 'Standard Guide', password: seedPw });
+        const moshe = await User.create({ name: 'Moshe', email: 'moshe@example.com', role: 'Standard Guide', password: seedPw });
 
         console.log('Seed: Users created (Gilad, Judy, Baruch, Moshe)');
 
@@ -51,7 +52,7 @@ const seedData = async () => {
                     counts: { regular: 6, seniorSoldier: 2, child: 3 },
                     contact: {
                         leaderName: 'David Goldberg',
-                        leaderEmail: 'dgoldberg@gmail.com',
+                        leaderEmail: 'dgoldberg@example.com',
                         leaderPhone: '+1-212-555-0147'
                     },
                     booking: {
@@ -85,7 +86,7 @@ const seedData = async () => {
                         contact: {
                             leaderName: 'Rivka Stern',
                             leaderPhone: '054-888-1234',
-                            leaderEmail: 'rstern@orot.edu'
+                            leaderEmail: 'rstern@example.com'
                         },
                         booking: {
                             source: 'Phone',
@@ -129,7 +130,7 @@ const seedData = async () => {
                     counts: { regular: 15, seniorSoldier: 5, child: 0 },
                     contact: {
                         leaderName: 'Rabbi Pierre Dubois',
-                        leaderEmail: 'rabbi.dubois@bethlyon.fr',
+                        leaderEmail: 'rdubois@example.com',
                         leaderPhone: '+33-4-7200-5555'
                     },
                     booking: {
@@ -161,7 +162,7 @@ const seedData = async () => {
                         counts: { regular: 25, seniorSoldier: 0, child: 0 },
                         contact: {
                             leaderName: 'Rabbi Josh Katz',
-                            leaderEmail: 'jkatz@ncsy.org',
+                            leaderEmail: 'jkatz@example.com',
                             leaderPhone: '+1-646-555-0200'
                         },
                         booking: {
@@ -178,7 +179,7 @@ const seedData = async () => {
                         counts: { regular: 22, seniorSoldier: 0, child: 0 },
                         contact: {
                             leaderName: 'Shira Weiss',
-                            leaderEmail: 'sweiss@ncsy.org',
+                            leaderEmail: 'sweiss@example.com',
                             leaderPhone: '+1-646-555-0201'
                         },
                         booking: {
@@ -224,7 +225,7 @@ const seedData = async () => {
                     counts: { regular: 8, seniorSoldier: 3, child: 0 },
                     contact: {
                         leaderName: 'Carlos Gutierrez',
-                        leaderEmail: 'cgutierrez@betel.org.ar',
+                        leaderEmail: 'cgutierrez@example.com',
                         leaderPhone: '+54-11-4555-7890'
                     },
                     booking: {

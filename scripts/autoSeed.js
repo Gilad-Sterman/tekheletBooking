@@ -302,8 +302,8 @@ const seedGuidesData = async () => {
             },
             {
                 name: 'Baruch Sterman',
-                email: 'baruch.sterman@gmail.com',
-                phone: '+972-54-260-1282',
+                email: 'baruch@example.com',
+                phone: '+972-50-345-6789',
                 languages: ['English', 'Hebrew'],
                 specialties: ['Religious Sites', 'History'],
                 isActive: true
