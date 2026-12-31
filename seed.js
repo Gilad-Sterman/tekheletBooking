@@ -10,6 +10,31 @@ const seedData = async () => {
         await mongoose.connect(process.env.MONGODB_URI);
         console.log('Connected to MongoDB for seeding...');
 
+        // Safety guards: this script DESTROYS all users and tours in the target DB.
+        // Guard 1: refuse to wipe a database holding a large amount of real data.
+        const tourCount = await Tour.countDocuments();
+        const userCount = await User.countDocuments();
+        if (tourCount > 100 || userCount > 20) {
+            console.error(`REFUSING to seed: database has ${tourCount} tours and ${userCount} users — looks like real data, not a dev fixture.`);
+            process.exit(1);
+        }
+
+        // Guard 2: require explicit interactive confirmation. Refuse when stdin is
+        // not a terminal (e.g. accidental programmatic execution) or answer isn't YES.
+        if (!process.stdin.isTTY) {
+            console.error('REFUSING to seed: no interactive terminal. Run `npm run seed` manually in a terminal.');
+            process.exit(1);
+        }
+        const dbName = mongoose.connection.name;
+        const answer = await new Promise(resolve => {
+            process.stdout.write(`This will PERMANENTLY DELETE all users and tours in database "${dbName}". Type YES to continue: `);
+            process.stdin.once('data', d => resolve(d.toString().trim()));
+        });
+        if (answer !== 'YES') {
+            console.log('Seed aborted.');
+            process.exit(0);
+        }
+
         // Clear existing data
         await User.deleteMany({});
         await Tour.deleteMany({});
