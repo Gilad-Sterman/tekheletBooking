@@ -399,10 +399,13 @@ const SITE_TZ = process.env.SITE_TZ || 'Asia/Jerusalem';
 // Tour dates/times are stored as local wall-clock strings, so all comparisons
 // are done in site-local terms — safe regardless of the server's own timezone.
 const siteNow = () => {
+    // hourCycle 'h23' guarantees 00-23 hours. Older Node/ICU versions format
+    // midnight as '24' with hour12:false, which broke the string comparisons
+    // below — post-visit emails fired at 00:05 for every tour that day.
     const parts = Object.fromEntries(
         new Intl.DateTimeFormat('en-CA', {
             timeZone: SITE_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', hour12: false
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
         }).formatToParts(new Date()).map(p => [p.type, p.value])
     );
     return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
