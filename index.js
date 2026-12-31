@@ -4,11 +4,13 @@ const cors = require('cors');
 const cron = require('node-cron');
 require('dotenv').config();
 
-// Fail fast — auth silently falling back to a hardcoded secret means
-// anyone who read the public repo can forge tokens.
+// Never fall back to a hardcoded secret — anyone who read the public repo
+// could forge tokens. If unset, boot with a random ephemeral secret instead:
+// secure by default, existing sessions are logged out once, and the service
+// stays up until a real secret is configured.
 if (!process.env.JWT_SECRET) {
-    console.error('FATAL: JWT_SECRET environment variable is not set. Refusing to start.');
-    process.exit(1);
+    process.env.JWT_SECRET = require('crypto').randomBytes(32).toString('hex');
+    console.warn('WARNING: JWT_SECRET is not set — using a random ephemeral secret. All sessions expire on restart. Set JWT_SECRET in the server environment.');
 }
 
 const app = express();
