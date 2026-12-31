@@ -4,6 +4,13 @@ const cors = require('cors');
 const cron = require('node-cron');
 require('dotenv').config();
 
+// Fail fast — auth silently falling back to a hardcoded secret means
+// anyone who read the public repo can forge tokens.
+if (!process.env.JWT_SECRET) {
+    console.error('FATAL: JWT_SECRET environment variable is not set. Refusing to start.');
+    process.exit(1);
+}
+
 const app = express();
 const PORT = process.env.PORT || 5001;
 
